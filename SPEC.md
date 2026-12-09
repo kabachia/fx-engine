@@ -24,6 +24,10 @@ partial fills, multi-instance deployment (SQLite = single writer host).
   `CHECK (balance >= 0)` and do conditional atomic updates.
 - Input amounts with more decimal places than the currency's minor units are
   rejected (`400 INVALID_AMOUNT`), never silently rounded. Amount must be > 0.
+- **Per-quote deal limit** on the source amount (about USD 1M equivalent):
+  USD/EUR 1,000,000.00; KES/NGN 1,000,000,000.00. Above it →
+  `400 AMOUNT_TOO_LARGE`. Real desks have deal limits; it also bounds
+  integer and Decimal sizes. Limits are config.
 - Rates are computed at full precision, then quantized to **12 decimal
   places, `ROUND_DOWN`**, and stored on the quote.
 - Payout = `source_amount × quote_rate`, rounded **`ROUND_DOWN`** to the
