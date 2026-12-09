@@ -1,0 +1,99 @@
+"""Currencies, amounts and rounding. The only module allowed to quantize.
+
+Rules come from SPEC.md "Money & rounding": Decimal only, inputs with
+sub-minor-unit precision are rejected, rates are cut to 12 dp and payouts
+to the destination's minor unit, both with ROUND_DOWN.
+"""
+
+from decimal import ROUND_DOWN, Context, Decimal, Inexact, InvalidOperation
+from enum import StrEnum
+
+from fx_engine.errors import AmountTooSmall, InvalidAmount, UnsupportedCurrency
+
+
+class Currency(StrEnum):
+    USD = "USD"
+    EUR = "EUR"
+    KES = "KES"
+    NGN = "NGN"
+
+
+MINOR_UNITS: dict[Currency, int] = {
+    Currency.USD: 2,
+    Currency.EUR: 2,
+    Currency.KES: 2,
+    Currency.NGN: 2,
+}
+
+RATE_PLACES = 12
+_RATE_QUANTUM = Decimal(1).scaleb(-RATE_PLACES)
+
+# Arithmetic is done in a context wide enough to be exact, with Inexact
+# trapped, so precision is never lost silently. Rounding happens only in
+# explicit quantize() calls, which use _ROUND.
+_EXACT = Context(prec=60, rounding=ROUND_DOWN, traps=[InvalidOperation, Inexact])
+_ROUND = Context(prec=60, rounding=ROUND_DOWN, traps=[InvalidOperation])
+
+
+def parse_currency(value: str) -> Currency:
+    try:
+        return Currency(value)
+    except ValueError:
+        raise UnsupportedCurrency(f"unsupported currency: {value!r}") from None
+
+
+def _quantum(currency: Currency) -> Decimal:
+    return Decimal(1).scaleb(-MINOR_UNITS[currency])
+
+
+def parse_amount(value: str, currency: Currency) -> Decimal:
+    """Parse a client-supplied amount string. Never rounds: rejects instead."""
+    if not isinstance(value, str):
+        raise InvalidAmount("amount must be a decimal string")
+    try:
+        amount = Decimal(value.strip())
+    except InvalidOperation:
+        raise InvalidAmount(f"not a decimal number: {value!r}") from None
+    if not amount.is_finite() or amount <= 0:
+        raise InvalidAmount("amount must be a positive finite number")
+    quantum = _quantum(currency)
+    try:
+        exact = amount.quantize(quantum, context=_EXACT)
+    except Inexact:
+        raise InvalidAmount(
+            f"{currency} allows at most {MINOR_UNITS[currency]} decimal places"
+        ) from None
+    except InvalidOperation:
+        raise InvalidAmount("amount is too large") from None
+    return exact
+
+
+def to_minor(amount: Decimal, currency: Currency) -> int:
+    """Exact conversion to integer minor units; raises if not exact."""
+    scaled = amount.scaleb(MINOR_UNITS[currency], context=_EXACT)
+    if scaled != scaled.to_integral_value():
+        raise InvalidAmount(f"{amount} is not a whole number of {currency} minor units")
+    return int(scaled)
+
+
+def from_minor(minor: int, currency: Currency) -> Decimal:
+    return Decimal(minor).scaleb(-MINOR_UNITS[currency], context=_EXACT)
+
+
+def quantize_rate(rate: Decimal) -> Decimal:
+    if not rate.is_finite() or rate <= 0:
+        raise ValueError(f"rate must be positive and finite, got {rate}")
+    return rate.quantize(_RATE_QUANTUM, context=_ROUND)
+
+
+def convert(amount: Decimal, rate: Decimal, to: Currency) -> Decimal:
+    """Payout for `amount` at `rate`, rounded down to `to`'s minor unit."""
+    exact = _EXACT.multiply(amount, rate)
+    payout = exact.quantize(_quantum(to), context=_ROUND)
+    if payout <= 0:
+        raise AmountTooSmall(f"converted amount is below one {to} minor unit")
+    return payout
+
+
+def format_amount(amount: Decimal, currency: Currency) -> str:
+    return str(amount.quantize(_quantum(currency), context=_EXACT))

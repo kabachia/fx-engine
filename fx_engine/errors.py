@@ -1,0 +1,21 @@
+"""Typed domain errors. The API layer maps `code` to an HTTP status."""
+
+
+class DomainError(Exception):
+    code: str = "INTERNAL_ERROR"
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+class InvalidAmount(DomainError):
+    code = "INVALID_AMOUNT"
+
+
+class UnsupportedCurrency(DomainError):
+    code = "UNSUPPORTED_CURRENCY"
+
+
+class AmountTooSmall(DomainError):
+    code = "AMOUNT_TOO_SMALL"
