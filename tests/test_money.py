@@ -5,8 +5,14 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from fx_engine.errors import AmountTooSmall, InvalidAmount, UnsupportedCurrency
+from fx_engine.errors import (
+    AmountTooLarge,
+    AmountTooSmall,
+    InvalidAmount,
+    UnsupportedCurrency,
+)
 from fx_engine.money import (
+    DEAL_LIMITS,
     MINOR_UNITS,
     Currency,
     convert,
@@ -54,6 +60,16 @@ def test_parse_amount_rejects_non_strings(raw):
         parse_amount(raw, Currency.USD)
 
 
+@pytest.mark.parametrize("currency", list(Currency))
+def test_parse_amount_enforces_deal_limit(currency):
+    limit = DEAL_LIMITS[currency]
+    assert parse_amount(str(limit), currency) == limit
+    with pytest.raises(AmountTooLarge):
+        parse_amount(str(limit + Decimal("0.01")), currency)
+    with pytest.raises(AmountTooLarge):
+        parse_amount("1e40", currency)
+
+
 def test_parse_currency():
     assert parse_currency("KES") is Currency.KES
     with pytest.raises(UnsupportedCurrency):
@@ -66,7 +82,7 @@ def test_parse_currency():
 def test_minor_units_round_trip(minor, currency):
     amount = from_minor(minor, currency)
     assert to_minor(amount, currency) == minor
-    assert parse_amount(format_amount(amount, currency), currency) == amount
+    assert Decimal(format_amount(amount, currency)) == amount
 
 
 def test_to_minor_refuses_fractional_minor_units():

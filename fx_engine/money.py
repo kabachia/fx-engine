@@ -8,7 +8,12 @@ to the destination's minor unit, both with ROUND_DOWN.
 from decimal import ROUND_DOWN, Context, Decimal, Inexact, InvalidOperation
 from enum import StrEnum
 
-from fx_engine.errors import AmountTooSmall, InvalidAmount, UnsupportedCurrency
+from fx_engine.errors import (
+    AmountTooLarge,
+    AmountTooSmall,
+    InvalidAmount,
+    UnsupportedCurrency,
+)
 
 
 class Currency(StrEnum):
@@ -23,6 +28,14 @@ MINOR_UNITS: dict[Currency, int] = {
     Currency.EUR: 2,
     Currency.KES: 2,
     Currency.NGN: 2,
+}
+
+# Per-quote deal limit on the source amount (SPEC.md), ~USD 1M equivalent.
+DEAL_LIMITS: dict[Currency, Decimal] = {
+    Currency.USD: Decimal("1000000.00"),
+    Currency.EUR: Decimal("1000000.00"),
+    Currency.KES: Decimal("1000000000.00"),
+    Currency.NGN: Decimal("1000000000.00"),
 }
 
 RATE_PLACES = 12
@@ -56,6 +69,8 @@ def parse_amount(value: str, currency: Currency) -> Decimal:
         raise InvalidAmount(f"not a decimal number: {value!r}") from None
     if not amount.is_finite() or amount <= 0:
         raise InvalidAmount("amount must be a positive finite number")
+    if amount > DEAL_LIMITS[currency]:
+        raise AmountTooLarge(f"amount exceeds the {currency} deal limit of {DEAL_LIMITS[currency]}")
     quantum = _quantum(currency)
     try:
         exact = amount.quantize(quantum, context=_EXACT)
@@ -63,8 +78,6 @@ def parse_amount(value: str, currency: Currency) -> Decimal:
         raise InvalidAmount(
             f"{currency} allows at most {MINOR_UNITS[currency]} decimal places"
         ) from None
-    except InvalidOperation:
-        raise InvalidAmount("amount is too large") from None
     return exact
 
 

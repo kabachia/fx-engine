@@ -13,6 +13,10 @@ class InvalidAmount(DomainError):
     code = "INVALID_AMOUNT"
 
 
+class AmountTooLarge(DomainError):
+    code = "AMOUNT_TOO_LARGE"
+
+
 class UnsupportedCurrency(DomainError):
     code = "UNSUPPORTED_CURRENCY"
 
