@@ -43,3 +43,23 @@ class SameCurrency(DomainError):
 
 class QuoteNotFound(DomainError):
     code = "QUOTE_NOT_FOUND"
+
+
+class QuoteExpired(DomainError):
+    code = "QUOTE_EXPIRED"
+
+
+class QuoteAlreadyExecuted(DomainError):
+    code = "QUOTE_ALREADY_EXECUTED"
+
+
+class InsufficientFunds(DomainError):
+    code = "INSUFFICIENT_FUNDS"
+
+
+class IdempotencyKeyReused(DomainError):
+    code = "IDEMPOTENCY_KEY_REUSED"
+
+
+class MissingIdempotencyKey(DomainError):
+    code = "MISSING_IDEMPOTENCY_KEY"
