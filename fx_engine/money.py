@@ -99,6 +99,21 @@ def quantize_rate(rate: Decimal) -> Decimal:
     return rate.quantize(_RATE_QUANTUM, context=_ROUND)
 
 
+_BPS = Decimal(10000)
+
+
+def all_in_rate(mid_from: Decimal, mid_to: Decimal, bps_from: Decimal, bps_to: Decimal) -> Decimal:
+    """Customer rate F->T via USD: (m_T / m_F) x (1 - s_F) x (1 - s_T), cut to 12 dp.
+
+    `mid_X` is units of X per 1 USD; `bps_X` is X's half-spread vs USD. Every
+    step rounds down, so the result never exceeds the exact formula.
+    """
+    keep_from = _ROUND.subtract(1, _ROUND.divide(bps_from, _BPS))
+    keep_to = _ROUND.subtract(1, _ROUND.divide(bps_to, _BPS))
+    cross = _ROUND.divide(mid_to, mid_from)
+    return quantize_rate(_ROUND.multiply(_ROUND.multiply(cross, keep_from), keep_to))
+
+
 def convert(amount: Decimal, rate: Decimal, to: Currency) -> Decimal:
     """Payout for `amount` at `rate`, rounded down to `to`'s minor unit."""
     exact = _EXACT.multiply(amount, rate)

@@ -27,3 +27,11 @@ class AmountTooSmall(DomainError):
 
 class CustomerNotFound(DomainError):
     code = "CUSTOMER_NOT_FOUND"
+
+
+class RatesStale(DomainError):
+    code = "RATES_STALE"
+
+
+class RateSourceError(DomainError):
+    code = "RATE_SOURCE_ERROR"
