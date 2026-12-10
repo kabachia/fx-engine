@@ -23,3 +23,7 @@ class UnsupportedCurrency(DomainError):
 
 class AmountTooSmall(DomainError):
     code = "AMOUNT_TOO_SMALL"
+
+
+class CustomerNotFound(DomainError):
+    code = "CUSTOMER_NOT_FOUND"
