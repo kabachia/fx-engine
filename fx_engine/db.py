@@ -70,7 +70,13 @@ CREATE TABLE IF NOT EXISTS idempotency_keys (
 
 
 def connect(path: str) -> sqlite3.Connection:
-    conn = sqlite3.connect(path, isolation_level=None, timeout=BUSY_TIMEOUT_MS / 1000)
+    # check_same_thread=False: a connection is owned by one request (or one
+    # refresh) and used by one thread at a time, but FastAPI may run a
+    # dependency's setup, the endpoint and its teardown on different
+    # threadpool threads. Connections are never shared concurrently.
+    conn = sqlite3.connect(
+        path, isolation_level=None, timeout=BUSY_TIMEOUT_MS / 1000, check_same_thread=False
+    )
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode = WAL")
     # FULL, not NORMAL: in WAL mode NORMAL can lose the last commits on power

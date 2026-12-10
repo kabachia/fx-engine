@@ -89,6 +89,19 @@ def test_quote_then_execute(client, customer):
     assert balances == {"USD": "900.00", "EUR": "0.00", "KES": "12721.27", "NGN": "0.00"}
 
 
+def test_parallel_requests_never_500(client, customer):
+    """Found by scripts/demo_concurrency.py: FastAPI runs a dependency's setup,
+    the endpoint and its teardown on different threads under load."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    qid = quote(client, customer).json()["quote_id"]
+    with ThreadPoolExecutor(max_workers=20) as pool:
+        statuses = list(pool.map(lambda i: execute(client, qid, customer, key=f"p{i}").status_code,
+                                 range(40)))
+    assert sorted(set(statuses)) == [200, 409], statuses
+    assert statuses.count(200) == 1
+
+
 def test_retry_replays_with_header(client, customer):
     qid = quote(client, customer).json()["quote_id"]
     first = execute(client, qid, customer, key="retry")
