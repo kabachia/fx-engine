@@ -109,14 +109,26 @@ def load_rates(conn: sqlite3.Connection) -> RateSnapshot | None:
 
 
 def refresh_rates(
-    conn: sqlite3.Connection, provider: RateProvider, settings: Settings, now: datetime
+    conn: sqlite3.Connection,
+    provider: RateProvider,
+    settings: Settings,
+    now: datetime,
+    *,
+    force: bool = False,
 ) -> RateSnapshot:
-    """Fetch, sanity-check against stored rates, store. On any failure the old rates stay."""
+    """Fetch, sanity-check against stored rates, store. On any failure the old rates stay.
+
+    `force` is the operator override: it skips only the move check.
+    """
     mids, published = provider.fetch()  # network call stays outside the lock
     snapshot = RateSnapshot(mids=mids, published_at=published, fetched_at=now, source=provider.name)
     with transaction(conn, immediate=True):
         previous = load_rates(conn)
-        if previous is not None:
+        if previous is not None and force:
+            log.warning("rate move check overridden by operator",
+                        extra={"old": {c.value: str(m) for c, m in previous.mids.items()},
+                               "new": {c.value: str(m) for c, m in mids.items()}})
+        elif previous is not None:
             _check_moves(previous.mids, mids, settings.max_rate_move)
         conn.executemany(
             """

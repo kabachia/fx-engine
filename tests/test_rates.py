@@ -125,6 +125,28 @@ def test_refresh_rejects_implausible_move_and_keeps_previous(conn):
 
 
 @respx.mock
+def test_force_accepts_large_move_and_logs_override(conn, caplog):
+    respx.get(URL).respond(200, text=BODY)
+    refresh_rates(conn, provider(), SETTINGS, NOW)
+    respx.get(URL).respond(200, text=body_with(NGN="2200.00"))  # +42%
+    after = refresh_rates(conn, provider(), SETTINGS, NOW + timedelta(minutes=10), force=True)
+    assert after.mids[Currency.NGN] == Decimal("2200.00")
+    assert load_rates(conn) == after
+    assert any("overridden by operator" in r.message and r.levelname == "WARNING"
+               for r in caplog.records)
+
+
+@respx.mock
+def test_force_never_skips_payload_validation(conn):
+    respx.get(URL).respond(200, text=BODY)
+    before = refresh_rates(conn, provider(), SETTINGS, NOW)
+    respx.get(URL).respond(200, text=body_with(NGN="0"))
+    with pytest.raises(RateSourceError):
+        refresh_rates(conn, provider(), SETTINGS, NOW + timedelta(minutes=10), force=True)
+    assert load_rates(conn) == before
+
+
+@respx.mock
 def test_refresh_accepts_move_within_limit(conn):
     respx.get(URL).respond(200, text=BODY)
     refresh_rates(conn, provider(), SETTINGS, NOW)
