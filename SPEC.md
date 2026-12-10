@@ -60,6 +60,12 @@ partial fills, multi-instance deployment (SQLite = single writer host).
   every 10 min, and on `POST /rates/refresh`.
 - A response is rejected (keeping the previous rates) if any currency is
   missing, non-positive, or moves > 10% from the last stored value.
+  Real currencies do sometimes move that far (NGN, 2023), so an operator can
+  accept a rejected move with `POST /rates/refresh?force=true`; this skips
+  only the move check (never the payload checks) and is logged at WARNING
+  as an override.
+- A failed `POST /rates/refresh` returns **`502 RATE_SOURCE_ERROR`** with the
+  reason and the `fetched_at` of the rates still in use.
 - Two separate staleness checks:
   - `fetched_at` age > **1 h** (we have lost contact), or
   - provider `published_at` age > **26 h** (provider publishes daily)
