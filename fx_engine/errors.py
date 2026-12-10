@@ -4,9 +4,10 @@
 class DomainError(Exception):
     code: str = "INTERNAL_ERROR"
 
-    def __init__(self, message: str) -> None:
+    def __init__(self, message: str, **details: object) -> None:
         super().__init__(message)
         self.message = message
+        self.details = details
 
 
 class InvalidAmount(DomainError):
