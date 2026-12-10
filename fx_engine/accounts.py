@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 from fx_engine.db import transaction
-from fx_engine.errors import CustomerNotFound
+from fx_engine.errors import CustomerNotFound, InsufficientFunds
 from fx_engine.money import Currency, from_minor, to_minor
 
 
@@ -35,6 +35,20 @@ def credit(conn: sqlite3.Connection, customer_id: str, currency: Currency, amoun
         """,
         (customer_id, currency.value, to_minor(amount, currency)),
     )
+
+
+def debit(conn: sqlite3.Connection, customer_id: str, currency: Currency, amount: Decimal) -> None:
+    """Subtract `amount` only if covered: one conditional UPDATE, no read-then-write."""
+    minor = to_minor(amount, currency)
+    cursor = conn.execute(
+        """
+        UPDATE balances SET amount_minor = amount_minor - ?
+        WHERE customer_id = ? AND currency = ? AND amount_minor >= ?
+        """,
+        (minor, customer_id, currency.value, minor),
+    )
+    if cursor.rowcount != 1:
+        raise InsufficientFunds(f"insufficient {currency} balance for {amount}")
 
 
 def credit_customer(

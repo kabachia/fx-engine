@@ -26,8 +26,6 @@ from fx_engine.money import Currency
 from fx_engine.quotes import create_quote, get_quote
 from tests.conftest import NOW
 
-# Tests-first: committed red against a stub; removed with the implementation.
-pytestmark = pytest.mark.xfail(strict=True, reason="execute not implemented yet")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LATER = NOW + timedelta(seconds=5)
