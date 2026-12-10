@@ -33,7 +33,17 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
+        """Deploy-specific values, plus timing overrides used by the demo scripts."""
+        env = os.environ
+        defaults = cls()
+
+        def seconds(name: str, default: timedelta) -> timedelta:
+            return timedelta(seconds=float(env[name])) if name in env else default
+
         return cls(
-            db_path=os.environ.get("FX_DB_PATH", cls.db_path),
-            rates_url=os.environ.get("FX_RATES_URL", cls.rates_url),
+            db_path=env.get("FX_DB_PATH", defaults.db_path),
+            rates_url=env.get("FX_RATES_URL", defaults.rates_url),
+            fetch_timeout_s=float(env.get("FX_FETCH_TIMEOUT_S", defaults.fetch_timeout_s)),
+            refresh_interval=seconds("FX_REFRESH_INTERVAL_S", defaults.refresh_interval),
+            max_fetch_age=seconds("FX_MAX_FETCH_AGE_S", defaults.max_fetch_age),
         )
