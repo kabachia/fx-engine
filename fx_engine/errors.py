@@ -35,3 +35,11 @@ class RatesStale(DomainError):
 
 class RateSourceError(DomainError):
     code = "RATE_SOURCE_ERROR"
+
+
+class SameCurrency(DomainError):
+    code = "SAME_CURRENCY"
+
+
+class QuoteNotFound(DomainError):
+    code = "QUOTE_NOT_FOUND"
